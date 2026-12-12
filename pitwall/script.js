@@ -1694,13 +1694,14 @@ function orderByLaps(groups){
 async function renderLapChart(session_key, attempt=0){
   const body = $('lapchartBody'); body.innerHTML = loadingBox('Plotting lap times…');
   try {
-    const [laps, pit, rc] = await Promise.all([ fetchLaps(session_key), fetchPit(session_key).catch(()=>[]), fetchRC(session_key).catch(()=>[]) ]);
+    const [laps, pit, rc, resultRaw] = await Promise.all([ fetchLaps(session_key), fetchPit(session_key).catch(()=>[]), fetchRC(session_key).catch(()=>[]), fetchResult(session_key).catch(()=>[]) ]);
     const groups = groupByDriver(laps);
     const drivers = Object.keys(groups).map(Number);
     if (!drivers.length){ body.innerHTML = stateBox('No data', 'No lap times recorded for this session.'); return; }
     // pit-in laps: {driverNumber-lapNumber}
     const pitSet = new Set((Array.isArray(pit)?pit:[]).map(p => `${num(p.driver_number)}-${num(p.lap_number)}`));
     const order = orderByLaps(groups);
+    const dashedSet = teammateDashSet(resultOrder(resultRaw, order));
     const bands = safetyByLap(parseSafety(rc));
 
     const all = laps.map(l => num(l.lap_duration)).filter(v => v!=null && v>0);
@@ -1717,7 +1718,7 @@ async function renderLapChart(session_key, attempt=0){
 
     body.innerHTML = `<div class="panel-toolbar" style="justify-content:flex-end"><span class="hist-ref">View ${lapModeToolbar()}</span></div>
       <div class="chart-box" id="lapHost"><canvas id="lapCanvas"></canvas></div>
-      <div class="panel-note">Lap time per lap, per driver — pace trends, traffic and the undercut/overcut all show here. <b>Yellow bands</b> mark Safety Car (darker) and Virtual Safety Car (lighter) periods, a <b>red band</b> marks a Red Flag stoppage. Pit in/out laps and laps far slower than the pack's pace (Safety Car, Red Flag) are left out of the line so it stays readable — see the Race History or Position chart above for exactly when each pit stop happened. Use the Top buttons to preset a group of drivers, then add or hide any driver from the legend. Switch to <b>Delta</b> to centre each driver on their own median lap, which makes pace trends and tyre degradation easier to read than the raw-seconds view. Scroll or pinch to zoom, drag to pan, use <b>Reset zoom</b> to return; hover a driver (in the legend or on the chart) to isolate their line.</div>`;
+      <div class="panel-note">Lap time per lap, per driver — pace trends, traffic and the undercut/overcut all show here. <b>Yellow bands</b> mark Safety Car (darker) and Virtual Safety Car (lighter) periods, a <b>red band</b> marks a Red Flag stoppage. Pit in/out laps and laps far slower than the pack's pace (Safety Car, Red Flag) are left out of the line so it stays readable — see the Race History or Position chart above for exactly when each pit stop happened. Use the Top buttons to preset a group of drivers, then add or hide any driver from the legend. Switch to <b>Delta</b> to centre each driver on their own median lap, which makes pace trends and tyre degradation easier to read than the raw-seconds view. Teammates share their team colour, so the one who finished lower is drawn <b>dashed</b>. Scroll or pinch to zoom, drag to pan, use <b>Reset zoom</b> to return; hover a driver (in the legend or on the chart) to isolate their line.</div>`;
     wireLapMode(body.querySelector('.seg.lapmode'));
 
     const isPit = (n, l) => (l.is_pit_out_lap || pitSet.has(`${n}-${num(l.lap_number)}`));
@@ -1737,9 +1738,10 @@ async function renderLapChart(session_key, attempt=0){
         return {
           label: drv(n).acr, data: ls.map(l => ({ x: num(l.lap_number), y: y(l) })),
           borderColor: colour, backgroundColor: colour, borderWidth: 1.5, tension: 0.25, spanGaps: true,
+          borderDash: dashedSet.has(n) ? TEAMMATE_DASH : [],
           pointRadius: 0, pointHoverRadius: 5,
           hidden: !!set && !set.has(n),
-          _driverN: n, _baseColour: colour, _baseWidth: 1.5,
+          _driverN: n, _baseColour: colour, _baseWidth: 1.5, _dashed: dashedSet.has(n),
         };
       });
       drawLapChart(datasets, delta ? -deltaBound : yMin, delta ? deltaBound : yMax, bands, delta);
@@ -1914,12 +1916,12 @@ async function renderHistory(session_key, attempt=0){
     // pit in-laps per driver, to dot the trace where each car stopped
     const pitLaps = {};
     (Array.isArray(pit)?pit:[]).forEach(p => { const n = num(p.driver_number), l = num(p.lap_number); if (n==null || l==null) return; (pitLaps[n] = pitLaps[n] || new Set()).add(l); });
-    state.history = { cum, lastLap, drivers: ranked, bands: safetyByLap(parseSafety(rc)), ref: 'avg', pitLaps, officialGap: officialGapSeconds(resultRaw) };
+    state.history = { cum, lastLap, drivers: ranked, dashed: teammateDashSet(ranked), bands: safetyByLap(parseSafety(rc)), ref: 'avg', pitLaps, officialGap: officialGapSeconds(resultRaw) };
 
     const opts = `<option value="avg">Winner’s average pace</option>` + ranked.map(n => `<option value="${n}">${esc(drv(n).acr)} — ${esc(drv(n).name)}</option>`).join('');
     body.innerHTML = `<div class="panel-toolbar" style="justify-content:flex-end"><label class="hist-ref">Reference <select id="histRef" class="sel sel-ref">${opts}</select></label></div>
       <div class="chart-box" id="histHost"><canvas id="histCanvas"></canvas></div>
-      <div class="panel-note">Each car’s running gap to a reference, lap by lap. The default reference is the <b>winner’s average pace</b>: an imaginary car that laps at the winner’s total race time divided by laps, every lap. Against it, a line that <b>rises</b> is lapping faster than that average and a line that <b>falls</b> is slower, so pit stops show as drops, tyre wear as a flattening slope, and a Safety Car as every line dropping and bunching together. The winner gets a real line and ends at zero. Red-flag stoppage time is added to the reference as it happened, so it doesn’t skew the average. You can also pick a driver as the reference: the bold zero line is then that driver’s own race. Either way, a trace <span class="gain">above</span> zero was ahead of the reference at that lap, <span class="loss">below</span> was behind, and the vertical distance between two lines is their real gap. <b>Yellow bands</b> mark Safety Car / Virtual Safety Car periods, a <b>red band</b> marks a Red Flag stoppage. Dots mark each car's pit in-laps (toggle with <b>Pit stops</b>). Overtakes, undercuts, safety-car bunching and a backmarker being lapped all read straight off the shape. Laps with missing timing are estimated from that driver’s median, so treat sharp one-lap kinks with care. Where the official result is known, each trace is anchored to end at the true finishing gap (raw lap sums don’t capture post-race time penalties). Scroll or pinch to zoom, drag to pan, use <b>Reset zoom</b> to return; hover a driver (in the legend or on the chart) to isolate their line.</div>`;
+      <div class="panel-note">Each car’s running gap to a reference, lap by lap. The default reference is the <b>winner’s average pace</b>: an imaginary car that laps at the winner’s total race time divided by laps, every lap. Against it, a line that <b>rises</b> is lapping faster than that average and a line that <b>falls</b> is slower, so pit stops show as drops, tyre wear as a flattening slope, and a Safety Car as every line dropping and bunching together. The winner gets a real line and ends at zero. Red-flag stoppage time is added to the reference as it happened, so it doesn’t skew the average. You can also pick a driver as the reference: the bold zero line is then that driver’s own race. Either way, a trace <span class="gain">above</span> zero was ahead of the reference at that lap, <span class="loss">below</span> was behind, and the vertical distance between two lines is their real gap. <b>Yellow bands</b> mark Safety Car / Virtual Safety Car periods, a <b>red band</b> marks a Red Flag stoppage. Dots mark each car's pit in-laps (toggle with <b>Pit stops</b>). Overtakes, undercuts, safety-car bunching and a backmarker being lapped all read straight off the shape. Laps with missing timing are estimated from that driver’s median, so treat sharp one-lap kinks with care. Where the official result is known, each trace is anchored to end at the true finishing gap (raw lap sums don’t capture post-race time penalties). Teammates share their team colour, so the one who finished lower is drawn <b>dashed</b>. Scroll or pinch to zoom, drag to pan, use <b>Reset zoom</b> to return; hover a driver (in the legend or on the chart) to isolate their line.</div>`;
     $('histRef').addEventListener('change', () => { const v = $('histRef').value; state.history.ref = v === 'avg' ? 'avg' : Number(v); drawHistory(); });
     state.raceRedraw.hist = drawHistory;
     drawHistory();
@@ -1975,13 +1977,14 @@ function drawHistory(){
     }
     const colour = drvColour(n), width = (n===refN && !avgMode) ? 2.5 : 1.5;
     const pits = (state.showPits && H.pitLaps && H.pitLaps[n]) || null;   // dot the pit in-laps
+    const dashed = H.dashed.has(n);
     return { label: drv(n).acr, data: pts, borderColor: colour, backgroundColor: colour,
-      borderWidth: width, tension: 0.2, spanGaps: true,
+      borderWidth: width, tension: 0.2, spanGaps: true, borderDash: dashed ? TEAMMATE_DASH : [],
       pointRadius: pts.map(p => pits && pits.has(p.x) ? 4 : 0), pointHoverRadius: 5,
       pointBackgroundColor: pts.map(p => pits && pits.has(p.x) ? PIT_DOT.fill : colour),
       pointBorderColor: pts.map(p => pits && pits.has(p.x) ? PIT_DOT.ring : colour), pointBorderWidth: 1.5,
       hidden: !!set && !set.has(n) && n!==refN,
-      _driverN: n, _baseColour: colour, _baseWidth: width };
+      _driverN: n, _baseColour: colour, _baseWidth: width, _dashed: dashed };
   });
   drawHistoryChart(datasets, H.bands);
 }
@@ -2001,7 +2004,7 @@ function drawHistoryChart(datasets, bands){
         scShade:{ periods: bands || [] },
         baseline:{ axis:'y', color:'#211D17', width:1.5 },
         zoom: ZOOM_OPTS,
-        legend:{ display:true, position:'top', labels:{ usePointStyle:true, boxWidth:8, boxHeight:8, color:'#5C554A', font:{family:"'IBM Plex Mono',monospace", size:10}, padding:8 } },
+        legend: RACE_LEGEND,
         tooltip:{ backgroundColor:'#F7F3EA', borderColor:'#211D17', borderWidth:1, titleColor:'#211D17', bodyColor:'#5C554A', bodyFont:{family:"'IBM Plex Mono',monospace"},
           callbacks:{ title:(it)=> 'Lap ' + (it[0]?.parsed.x ?? ''), label:(it)=> `${it.dataset.label}  ${fmtGap(it.parsed.y)}s` } },
       },
@@ -2031,7 +2034,7 @@ function drawLapChart(datasets, yMin, yMax, bands, delta){
         scShade:{ periods: bands || [] },
         zoom: ZOOM_OPTS,
         ...(delta ? { baseline:{ axis:'y', color:'#211D17', width:1.5 } } : {}),
-        legend:{ display:true, position:'top', labels:{ usePointStyle:true, boxWidth:8, boxHeight:8, color:'#5C554A', font:{family:"'IBM Plex Mono',monospace", size:10}, padding:8 } },
+        legend: RACE_LEGEND,
         tooltip:{ backgroundColor:'#F7F3EA', borderColor:'#211D17', borderWidth:1, titleColor:'#211D17', bodyColor:'#5C554A', bodyFont:{family:"'IBM Plex Mono',monospace"},
           callbacks:{ title:(it)=> 'Lap ' + (it[0]?.parsed.x ?? ''), label:(it)=> delta ? `${it.dataset.label}  ${fmtGap(it.parsed.y)}s` : `${it.dataset.label}  ${fmtLap(it.parsed.y)}` } },
       },
@@ -2109,7 +2112,7 @@ async function renderStrategy(session_key, attempt=0){
 async function renderPosition(session_key, attempt=0){
   const body = $('positionBody'); body.innerHTML = loadingBox('Tracing the order…');
   try {
-    const [pos, pit, laps, rc] = await Promise.all([ fetchPosition(session_key), fetchPit(session_key).catch(()=>[]), fetchLaps(session_key).catch(()=>[]), fetchRC(session_key).catch(()=>[]) ]);
+    const [pos, pit, laps, rc, resultRaw] = await Promise.all([ fetchPosition(session_key), fetchPit(session_key).catch(()=>[]), fetchLaps(session_key).catch(()=>[]), fetchRC(session_key).catch(()=>[]), fetchResult(session_key).catch(()=>[]) ]);
     const list = (Array.isArray(pos)?pos:[]).filter(p => num(p.driver_number)!=null && num(p.position)!=null && p.date);
     if (!list.length){ destroyChart('pos'); body.innerHTML = stateBox('No data', 'No position data recorded for this session.'); return; }
     const t0 = Math.min(...list.map(p => new Date(p.date).getTime()));
@@ -2135,6 +2138,7 @@ async function renderPosition(session_key, attempt=0){
       if (endX > last.x) pts.push({ x: endX, y: last.y });   // hold final position to the flag (stepped line)
     });
     const order = finals.sort((a,b)=> a.lastY - b.lastY).map(o => o.n);
+    const dashedSet = teammateDashSet(resultOrder(resultRaw, order));
     const bands = safetyByTime(parseSafety(rc), t0);
 
     // pit-stop markers: place a dot at the position the car held when it entered the pits
@@ -2147,7 +2151,7 @@ async function renderPosition(session_key, attempt=0){
     });
 
     body.innerHTML = `<div class="chart-box" id="posHost"><canvas id="posCanvas"></canvas></div>
-      <div class="panel-note">Track position through the session against elapsed time (minutes). Lower is better — P1 sits at the top. Each line runs to that car's final lap, so finishers reach the flag and retirements stop where they ended. <b>Yellow bands</b> mark Safety Car / Virtual Safety Car periods, a <b>red band</b> marks a Red Flag stoppage. Dots mark each driver's pit stops (toggle with <b>Pit stops</b>). Use the Top buttons to preset a group of drivers, then toggle any driver in the legend, to follow a recovery drive or an early-stop undercut. Scroll or pinch to zoom, drag to pan, use <b>Reset zoom</b> to return; hover a driver (in the legend or on the chart) to isolate their line.</div>`;
+      <div class="panel-note">Track position through the session against elapsed time (minutes). Lower is better — P1 sits at the top. Each line runs to that car's final lap, so finishers reach the flag and retirements stop where they ended. <b>Yellow bands</b> mark Safety Car / Virtual Safety Car periods, a <b>red band</b> marks a Red Flag stoppage. Dots mark each driver's pit stops (toggle with <b>Pit stops</b>). Use the Top buttons to preset a group of drivers, then toggle any driver in the legend, to follow a recovery drive or an early-stop undercut. Teammates share their team colour, so the one who finished lower is drawn <b>dashed</b>. Scroll or pinch to zoom, drag to pan, use <b>Reset zoom</b> to return; hover a driver (in the legend or on the chart) to isolate their line.</div>`;
     const redraw = () => {
       const host = $('posHost'); if (!host) return;
       host.innerHTML = '<canvas id="posCanvas"></canvas>';
@@ -2156,7 +2160,8 @@ async function renderPosition(session_key, attempt=0){
       const datasets = order.map(n => {
         const colour = drvColour(n);
         return { label: drv(n).acr, data: series[n], borderColor: colour, backgroundColor: colour, borderWidth:1.5, stepped:'before', pointRadius:0, pointHoverRadius:4, tension:0, hidden: !!set && !set.has(n),
-          _driverN: n, _baseColour: colour, _baseWidth: 1.5 };
+          borderDash: dashedSet.has(n) ? TEAMMATE_DASH : [],
+          _driverN: n, _baseColour: colour, _baseWidth: 1.5, _dashed: dashedSet.has(n) };
       });
       if (state.showPits){
         const marks = shown.flatMap(n => pitMarks[n] || []);
@@ -2183,7 +2188,7 @@ function drawPositionChart(datasets, maxPos, bands){
       plugins:{
         scShade:{ periods: bands || [] },
         zoom: ZOOM_OPTS,
-        legend:{ display:true, position:'top', labels:{ usePointStyle:true, boxWidth:8, boxHeight:8, color:'#5C554A', font:{family:"'IBM Plex Mono',monospace", size:10}, padding:8 } },
+        legend: RACE_LEGEND,
         tooltip:{ backgroundColor:'#F7F3EA', borderColor:'#211D17', borderWidth:1, titleColor:'#211D17', bodyColor:'#5C554A', bodyFont:{family:"'IBM Plex Mono',monospace"},
           callbacks:{ title:(it)=> (it[0]?.parsed.x ?? 0).toFixed(0) + ' min', label:(it)=> `${it.dataset.label}  P${it.parsed.y}` } },
       },
@@ -2222,6 +2227,36 @@ function withAlpha(hex, a){
   const n = parseInt(m[1], 16);
   return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
 }
+// Teammates share a team colour, so in the race charts the lower-finishing teammate gets a dashed
+// line. "Lower" is by the official classification, so it's the same driver in every chart; drivers
+// missing from it fall back to the chart's own order.
+const TEAMMATE_DASH = [6, 4];
+function resultOrder(resultRaw, fallback){
+  const official = raceResultRows(resultRaw).map(r => r.n);
+  return official.concat((fallback || []).filter(n => !official.includes(n)));
+}
+function teammateDashSet(order){
+  const seen = new Set(), dashed = new Set();
+  order.forEach(n => {
+    const d = drv(n), team = (d.team || d.colour || '').toLowerCase();
+    if (!team) return;
+    if (seen.has(team)) dashed.add(n); else seen.add(team);
+  });
+  return dashed;
+}
+// legend for the race charts: a short line sample per driver (dashed where the chart line is),
+// while non-driver entries such as "Pit stops" keep their dot
+const RACE_LEGEND = { display:true, position:'top', labels:{ usePointStyle:true, boxWidth:8, boxHeight:8, color:'#5C554A', font:{family:"'IBM Plex Mono',monospace", size:10}, padding:8,
+  generateLabels(chart){
+    return Chart.defaults.plugins.legend.labels.generateLabels(chart).map(it => {
+      const ds = chart.data.datasets[it.datasetIndex];
+      if (ds && ds._driverN != null){
+        it.pointStyle = 'line'; it.lineWidth = 2;
+        it.lineDash = ds._dashed ? [4, 3] : [];   // shorter than the chart dash so it shows in the small sample
+      }
+      return it;
+    });
+  } } };
 function installLineHighlight(chart){
   if (!chart) return;
   const setHighlight = (idx) => {
