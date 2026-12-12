@@ -1914,20 +1914,45 @@ async function renderHistory(session_key, attempt=0){
     // pit in-laps per driver, to dot the trace where each car stopped
     const pitLaps = {};
     (Array.isArray(pit)?pit:[]).forEach(p => { const n = num(p.driver_number), l = num(p.lap_number); if (n==null || l==null) return; (pitLaps[n] = pitLaps[n] || new Set()).add(l); });
-    state.history = { cum, lastLap, drivers: ranked, bands: safetyByLap(parseSafety(rc)), ref: ranked[0], pitLaps, officialGap: officialGapSeconds(resultRaw) };
+    state.history = { cum, lastLap, drivers: ranked, bands: safetyByLap(parseSafety(rc)), ref: 'avg', pitLaps, officialGap: officialGapSeconds(resultRaw) };
 
-    const opts = ranked.map(n => `<option value="${n}">${esc(drv(n).acr)} — ${esc(drv(n).name)}</option>`).join('');
+    const opts = `<option value="avg">Winner’s average pace</option>` + ranked.map(n => `<option value="${n}">${esc(drv(n).acr)} — ${esc(drv(n).name)}</option>`).join('');
     body.innerHTML = `<div class="panel-toolbar" style="justify-content:flex-end"><label class="hist-ref">Reference <select id="histRef" class="sel sel-ref">${opts}</select></label></div>
       <div class="chart-box" id="histHost"><canvas id="histCanvas"></canvas></div>
-      <div class="panel-note">Each car’s running gap to the reference driver (default: the official race winner), lap by lap. The bold zero line is the reference’s own race — a trace <span class="gain">above</span> it was ahead of the reference at that lap, <span class="loss">below</span> was behind. <b>Yellow bands</b> mark Safety Car / Virtual Safety Car periods, a <b>red band</b> marks a Red Flag stoppage. Dots mark each car's pit in-laps (toggle with <b>Pit stops</b>). Overtakes, undercuts, safety-car bunching and a backmarker being lapped all read straight off the shape. Laps with missing timing are estimated from that driver’s median, so treat sharp one-lap kinks with care. Where the official result is known, each trace is anchored to end at the true finishing gap (raw lap sums don’t capture post-race time penalties). Scroll or pinch to zoom, drag to pan, use <b>Reset zoom</b> to return; hover a driver (in the legend or on the chart) to isolate their line.</div>`;
-    $('histRef').addEventListener('change', () => { state.history.ref = Number($('histRef').value); drawHistory(); });
+      <div class="panel-note">Each car’s running gap to a reference, lap by lap. The default reference is the <b>winner’s average pace</b>: an imaginary car that laps at the winner’s total race time divided by laps, every lap. Against it, a line that <b>rises</b> is lapping faster than that average and a line that <b>falls</b> is slower, so pit stops show as drops, tyre wear as a flattening slope, and a Safety Car as every line dropping and bunching together. The winner gets a real line and ends at zero. Red-flag stoppage time is added to the reference as it happened, so it doesn’t skew the average. You can also pick a driver as the reference: the bold zero line is then that driver’s own race. Either way, a trace <span class="gain">above</span> zero was ahead of the reference at that lap, <span class="loss">below</span> was behind, and the vertical distance between two lines is their real gap. <b>Yellow bands</b> mark Safety Car / Virtual Safety Car periods, a <b>red band</b> marks a Red Flag stoppage. Dots mark each car's pit in-laps (toggle with <b>Pit stops</b>). Overtakes, undercuts, safety-car bunching and a backmarker being lapped all read straight off the shape. Laps with missing timing are estimated from that driver’s median, so treat sharp one-lap kinks with care. Where the official result is known, each trace is anchored to end at the true finishing gap (raw lap sums don’t capture post-race time penalties). Scroll or pinch to zoom, drag to pan, use <b>Reset zoom</b> to return; hover a driver (in the legend or on the chart) to isolate their line.</div>`;
+    $('histRef').addEventListener('change', () => { const v = $('histRef').value; state.history.ref = v === 'avg' ? 'avg' : Number(v); drawHistory(); });
     state.raceRedraw.hist = drawHistory;
     drawHistory();
   } catch (e){ panelRetry('history', e, body, attempt, () => renderHistory(session_key, attempt+1), stateBox('Unavailable', 'Couldn’t load lap data for the race-history trace.', 'error')); }
 }
+// "Winner's average pace" reference: a ghost car that covers every lap in the winner's average
+// lap time, keyed by lap like H.cum. Laps inside a red-flag band are added at the winner's actual
+// time (the stoppage) and left out of the average, so a long suspension doesn't tilt every line.
+function avgPaceCum(H){
+  const w = H.drivers[0], wc = H.cum[w], wl = H.lastLap[w];
+  if (!wc || !wl || wc.get(wl) == null) return null;
+  const red = new Set();
+  (H.bands || []).filter(b => b.kind === 'RED').forEach(b => { for (let l = b.x0; l <= b.x1; l++) red.add(l); });
+  const lapTime = (l) => { const c = wc.get(l), p = l === 1 ? 0 : wc.get(l-1); return (c != null && p != null) ? c - p : null; };
+  let redTime = 0, redLaps = 0;
+  red.forEach(l => { const t = lapTime(l); if (l <= wl && t != null){ redTime += t; redLaps++; } });
+  const avg = (wc.get(wl) - redTime) / (wl - redLaps);
+  if (!Number.isFinite(avg) || avg <= 0) return null;
+  const ghost = new Map(); let t = 0;
+  for (let l = 1; l <= wl; l++){
+    const rt = red.has(l) ? lapTime(l) : null;
+    t += rt != null ? rt : avg;
+    ghost.set(l, t);
+  }
+  return ghost;
+}
 function drawHistory(){
   const H = state.history; if (!H) return;
-  const refN = H.ref, refCum = H.cum[refN], refLast = H.lastLap[refN];
+  const avgMode = H.ref === 'avg';
+  if (avgMode && H.avgCum === undefined) H.avgCum = avgPaceCum(H);
+  if (avgMode && !H.avgCum){ H.ref = H.drivers[0]; const sel = $('histRef'); if (sel) sel.value = String(H.ref); return drawHistory(); }   // no usable winner timing: fall back to the winner's actual race
+  const refN = avgMode ? H.drivers[0] : H.ref;                // the driver whose official gap anchors the endpoints
+  const refCum = avgMode ? H.avgCum : H.cum[refN], refLast = H.lastLap[refN];
   if (!refCum || !refLast) return;
   const host = $('histHost'); if (host) host.innerHTML = '<canvas id="histCanvas"></canvas>';
   const set = topNSet(H.drivers, state.raceTopN);
@@ -1948,7 +1973,7 @@ function drawHistory(){
       const correction = officialGapToRef - pts[pts.length-1].y;
       pts.forEach(p => { p.y += correction; });
     }
-    const colour = drvColour(n), width = n===refN ? 2.5 : 1.5;
+    const colour = drvColour(n), width = (n===refN && !avgMode) ? 2.5 : 1.5;
     const pits = (state.showPits && H.pitLaps && H.pitLaps[n]) || null;   // dot the pit in-laps
     return { label: drv(n).acr, data: pts, borderColor: colour, backgroundColor: colour,
       borderWidth: width, tension: 0.2, spanGaps: true,
