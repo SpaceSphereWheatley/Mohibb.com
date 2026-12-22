@@ -43,8 +43,17 @@ function triggerDownload(blob, filename) {
   setTimeout(function() { URL.revokeObjectURL(url); }, 5000);
 }
 
+// Stop inlined code from ending (or confusing) its own <script> element.
+// \x3C means "<" inside JS strings and regexes, so the code behaves the same.
 function escForScriptTag(code) {
-  return code.replace(/<\/script>/gi, '<\\/script>');
+  return code.replace(/<(?=\/script|script|!--)/gi, '\\x3C');
+}
+
+function fetchText(url) {
+  return fetch(url).then(function(r) {
+    if (!r.ok) throw new Error('Failed to load ' + url + ' (' + r.status + ')');
+    return r.text();
+  });
 }
 
 // ── Tabs ────────────────────────────────────────────────────────────────────
@@ -542,14 +551,14 @@ async function downloadTool() {
   try {
     // Fetch all local assets + CDN libraries in parallel
     var results = await Promise.all([
-      fetch('./style.css').then(function(r) { return r.text(); }),
-      fetch('./script.js').then(function(r) { return r.text(); }),
-      fetch('./pdf-lib.min.js').then(function(r) { return r.text(); }),
-      fetch(JSZIP_URL).then(function(r) { return r.text(); }),
-      fetch(PDFJS_URL).then(function(r) { return r.text(); }),
-      fetch(PDFJS_WORKER_URL).then(function(r) { return r.text(); }),
-      fetch('./index.html').then(function(r) { return r.text(); })
-    ]);
+      './style.css',
+      './script.js?v=20261222',
+      './pdf-lib.min.js?v=20261222',
+      JSZIP_URL,
+      PDFJS_URL,
+      PDFJS_WORKER_URL,
+      './index.html'
+    ].map(fetchText));
 
     var css = results[0];
     var js = results[1];
@@ -559,20 +568,16 @@ async function downloadTool() {
     var pdfjsWorker = results[5];
     var html = results[6];
 
-    // Inline CSS
-    html = html.replace(
-      '<link rel="stylesheet" href="./style.css">',
-      '<style>' + css + '</style>'
-    );
+    // Edit the page markup first, while it holds no inlined code.
 
-    // Inline pdf-lib (replace the external script tag)
-    html = html.replace(
-      '<script src="pdf-lib.min.js"></script>',
-      '<script>' + escForScriptTag(pdflib) + '</script>'
-    );
+    // Remove the offline download card (not needed in the bundle)
+    html = html.replace(/[ \t]*<!-- offline-card-start -->[\s\S]*?<!-- offline-card-end -->\n?/g, '');
 
-    // Replace script.js with the full offline bundle (all libs + main script)
-    var workerBlob = '(function(){var w=' + JSON.stringify(pdfjsWorker) +
+    // Remove the Google Fonts preconnect/link (fails silently offline; use system fonts)
+    html = html.replace(/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">\n?/g, '');
+    html = html.replace(/<link href="https:\/\/fonts\.googleapis\.com[^"]*" rel="stylesheet">\n?/g, '');
+
+    var workerBlob = '(function(){var w=' + escForScriptTag(JSON.stringify(pdfjsWorker)) +
       ';window._pdfjsWorkerBlob=URL.createObjectURL(new Blob([w],{type:"application/javascript"}));})();';
 
     var pdfjsSetup = escForScriptTag(pdfjs) + '\n' +
@@ -585,14 +590,15 @@ async function downloadTool() {
       '<script>window.OFFLINE_BUNDLE=true;\n' + escForScriptTag(js) + '</script>'
     ].join('\n');
 
-    html = html.replace('<script src="./script.js"></script>', inlinedScripts);
-
-    // Remove the offline download card (not needed in the bundle)
-    html = html.replace(/[ \t]*<!-- offline-card-start -->[\s\S]*?<!-- offline-card-end -->\n?/g, '');
-
-    // Remove the Google Fonts preconnect/link (fails silently offline; use system fonts)
-    html = html.replace(/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">\n?/g, '');
-    html = html.replace(/<link href="https:\/\/fonts\.googleapis\.com[^"]*" rel="stylesheet">\n?/g, '');
+    // Inline everything. The replacements are functions on purpose: in a
+    // replacement *string*, "$&" and "$'" inside minified code get expanded.
+    function inline(pattern, content) {
+      if (!pattern.test(html)) throw new Error('Unexpected page markup: ' + pattern);
+      html = html.replace(pattern, function() { return content; });
+    }
+    inline(/<link rel="stylesheet" href="\.\/style\.css">/, '<style>' + css + '</style>');
+    inline(/<script src="pdf-lib\.min\.js[^"]*"><\/script>/, '<script>' + escForScriptTag(pdflib) + '</script>');
+    inline(/<script src="\.\/script\.js[^"]*"><\/script>/, inlinedScripts);
 
     var blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     triggerDownload(blob, 'pdf-tools.html');
