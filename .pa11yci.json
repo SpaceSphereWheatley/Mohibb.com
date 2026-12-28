@@ -9,19 +9,6 @@
     "http://localhost:8123/",
     "http://localhost:8123/pitwall/",
     "http://localhost:8123/pitwall/live/",
-    "http://localhost:8123/pitwall/sim/",
-    "http://localhost:8123/pdf/",
-    {
-      "url": "http://localhost:8123/spotkick/",
-      "timeout": 120000
-    },
-    "http://localhost:8123/pitstop/",
-    "http://localhost:8123/blackhole/",
-    "http://localhost:8123/pendulum/",
-    "http://localhost:8123/waves/",
-    "http://localhost:8123/murmuration/",
-    "http://localhost:8123/betting/",
-    "http://localhost:8123/roomplanner/",
-    "http://localhost:8123/renovation/"
+    "http://localhost:8123/pdf/"
   ]
 }

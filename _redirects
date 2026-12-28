@@ -1,0 +1,11 @@
+# Removed projects: send old links to the landing page
+/pitwall/sim/* / 302
+/pitstop/* / 302
+/spotkick/* / 302
+/betting/* / 302
+/roomplanner/* / 302
+/renovation/* / 302
+/blackhole/* / 302
+/pendulum/* / 302
+/waves/* / 302
+/murmuration/* / 302
