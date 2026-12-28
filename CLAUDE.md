@@ -12,8 +12,8 @@ dependencies, no framework.
 Whenever a PR is opened or updated in this repo, fetch the latest Cloudflare
 Pages bot comment on it and surface the **Preview URL** and **Branch Preview
 URL** to the user — they always need these to check the deploy. If the work
-is on a subproject (e.g. `spotkick/`, `pitwall/`, `pdf/`), append that
-subproject's path (e.g. `/spotkick/`) to both URLs.
+is on a subproject (e.g. `pitwall/`, `pdf/`), append that
+subproject's path (e.g. `/pitwall/`) to both URLs.
 
 ## Structure
 
@@ -22,13 +22,11 @@ index.html              page shell markup, plus a #groups mount point
 style.css, script.js    page shell styles and render logic
 projects.json           the project list (edit this to update the page)
 pdf/                     PDF Merger tool, served at mohibb.com/pdf/
-renovation/              Renovation Planner, served at mohibb.com/renovation/
-                         (ral.js = RAL Classic code→hex lookup)
 pitwall/                 Pit Wall · Analyse: completed-session analysis, served at mohibb.com/pitwall/
 pitwall/live/            Pit Wall companion: live F1 dashboard, at mohibb.com/pitwall/live/
-spotkick/                Spotkick penalty analytics, served at mohibb.com/spotkick/
 functions/               Cloudflare Pages Functions — currently just the Race Report API (see below)
 favicon.svg, robots.txt, sitemap.xml   shared static assets
+_redirects               sends old URLs of removed projects to the landing page
 .github/workflows/validate.yml         CI checks (see Validation below)
 .stylelintrc.json, .pa11yci.json       config for the CI checks
 README.md
@@ -70,53 +68,6 @@ nothing is uploaded.
 It's served at `mohibb.com/pdf/` automatically as part of this same Pages
 deployment (output directory `/` includes `pdf/`) — no separate project or
 domain needed.
-
-## Renovation Planner (mohibb.com/renovation)
-
-`renovation/` is a self-contained, client-side planner for organising a home
-renovation room by room: `index.html` (markup) plus sibling `style.css`/`script.js`,
-no dependencies. It is the *organisational* counterpart to `roomplanner/` — that one
-is spatial (a top-down floorplan), this one is the list side: what colour each room
-is being painted, what still needs buying, what it costs, and which jobs are left.
-The two cross-link from each other's top bar.
-
-Each room holds a status (`planning`/`progress`/`done`), start and target dates, a
-budget, a colour palette (per-surface swatch + colour code + paint product + finish + litres), a
-buy-list (qty, estimated and actual price each, store, link, bought flag), a job
-checklist (`todo`/`doing`/`done` cycled by one button, with due dates and an overdue
-marker), free-text notes and inspiration links. Money is **NOK**, formatted with
-`toLocaleString("nb-NO")`; measurements are metric.
-
-- **State** is a single `localStorage` slot, `renovationPlannerState_v1`, holding the
-  whole plan. It follows the `roomplanner/script.js` persistence pattern: a
-  `storageAvailable()` probe, debounced writes, an `aria-live` save status, and a
-  clear-everything button behind a `confirm()`. `loadSaved()` runs every field through
-  `normaliseRoom()`, so a partial or older saved blob can never throw. All ids come
-  from one monotonic `state.nextId`.
-- **Rendering** is `render()` = summary + room rail + detail, rebuilt from state.
-  While someone is typing, the `input` handler instead calls `refreshLight()`, which
-  redraws the summary and rail and rewrites only the *derived* read-outs in the detail
-  pane (`refreshDerived()`: line totals, the money totals row, the jobs progress bar).
-  This is deliberate — a full re-render mid-keystroke would destroy the focused input
-  and drop the caret. Only structural changes (add/delete/toggle) and committed
-  `select`/`date` changes trigger a full `render()`.
-- **Colour codes**: each swatch has a free-text code field accepting **RAL Classic**
-  (`RAL 9010`, `ral9010`, `RAL-9010`), hex (`#EDE8DD`, `EDE8DD`, `#abc`), rgb
-  (`rgb(237, 232, 221)`, `237,232,221`, `237 232 221`) and CSS names (`seagreen`).
-  `parseColour()` handles RAL via the `RAL_CLASSIC` table in `renovation/ral.js`
-  (213 codes, loaded as a plain `<script src>` before `script.js`); everything else
-  goes to `cssToHex()`, which sets the value on a hidden probe element and reads back
-  `getComputedStyle().color` — so the browser's own CSS parser does the work and
-  invalid input is rejected for free. The resolved hex drives the swatch, the colour
-  picker and the rail; picking from the picker writes the hex back into the code
-  field. Unrecognised input keeps the last good colour and flags the field.
-  RAL hexes are approximate sRGB renderings of a physical standard — the UI says so.
-- **Events** are delegated from `#roomList` and `#roomDetail` on `data-act` /
-  `data-field` / `data-id` attributes, so dynamically built rows emit **no `id`
-  attributes** (ids must stay unique for html-validate) and are labelled with
-  `aria-label` instead of `<label for>`.
-- Served at `mohibb.com/renovation/` as part of this same Pages deployment — no
-  separate project needed.
 
 ## Pit Wall (mohibb.com/pitwall)
 
@@ -181,51 +132,6 @@ projection, estimated pit loss), toggled by `#viewTabs`.
     deployment — no separate project needed. The old `/pitwall/analyse/` URL
     is kept as a redirect stub to `/pitwall/` for old bookmarks/SEO.
 
-## Race Simulator (mohibb.com/pitwall/sim)
-
-`pitwall/sim/` is a self-contained, client-side **2D top-down F1 race
-simulator** under the Pit Wall umbrella: `index.html` (markup + an import map)
-plus `style.css` and a set of native **ES modules** in `js/`. A seeded
-generator builds a procedural circuit; a *segment-time* model then runs a full
-grand prix and renders team-coloured dots with a live timing tower.
-
-- **Timing core (not force-based):** each metre of track has a base speed from
-  curvature, and a car's per-tick speed is
-  `segment.baseSpeed × carPerf × tyrePace × fuelFactor × traffic`. The realism
-  lives in the multipliers — tyre-deg curves per compound (scaled by driver
-  `tyre_management`), fuel burn (`~0.03 s/lap/kg`), dirty-air/DRS deltas,
-  racecraft-weighted overtaking, and the pit-strategy AI (undercut/overcut +
-  the two-compound rule). Everything tunable lives in `js/config.js`.
-- **Determinism:** `js/rng.js` (mulberry32) seeds both track and race, so a
-  seed reproduces a circuit and result. The seed is shown/editable in the UI.
-- **Modules:** `config`, `rng`, `geometry` (Catmull-Rom + arc-length),
-  `track`, `tyres`, `car`, `overtake`, `strategy`, `race` (the tick loop),
-  `render`, `leaderboard`, `analysis`, `tuning`, `ui`, `main`. `render.js` is
-  the **only** renderer-aware file (eases a future three.js swap).
-- **Data:** `data.json` is a hand-authored, *illustrative* 2026 grid (11
-  teams / 22 drivers) in the documented `teams[]` / `drivers[]` shape; a "Load
-  grid…" file picker overrides it at runtime (`colour`/`code` optional).
-- **Track generation** is a **rounded-polygon** generator (`track.js`): a
-  convex hull of seeded random points gets concave pockets (midpoint
-  displacement), is tuned to a target corner count (14–20, avg ~17), then each
-  vertex becomes a fillet arc whose radius is set by how sharply it turns
-  (sharp = hairpin, shallow = sweeper) — leaving genuine straights between
-  corners. One long edge is forced to be the start-finish straight; a tight
-  chicane is dropped onto another. `geometry.js#closedPolyline` turns the
-  filleted point ring into the arc-length `Polyline` without re-smoothing it.
-- **Dependencies** are **vendored** into `pitwall/sim/vendor/` (no runtime
-  CDN, like `pdf/pdf-lib.min.js`) and pinned via the import map: **PixiJS**
-  (`pixi.min.mjs`, rendering), **Tweakpane** (`tweakpane.min.js`, the `?debug`
-  tuning panel), **Chart.js** (`chart.umd.min.js`, post-race analysis as the
-  global `Chart`).
-- **CI notes:** load the entry module via `<script type="module" src=…>` —
-  never inline a module with `import`, because validate.yml's inline-script
-  check runs `new Function()` on `type="module"` blocks and rejects `import`.
-  Vendored libs are named `*.min.js`/`*.min.mjs` so the JS syntax-check glob
-  skips them.
-- Served at `mohibb.com/pitwall/sim/` as part of this same Pages deployment —
-  no separate project needed. Linked from the Pit Wall top nav.
-
 ### Race Report API (mohibb.com/api/race-report)
 
 `functions/api/race-report.js` is a **Cloudflare Pages Function** — the
@@ -240,61 +146,6 @@ automatically as part of this same Pages project (Cloudflare auto-detects
 **Full API reference — endpoint contract, status codes, report contents,
 caching/resilience behaviour, architecture, and how to run it locally — is
 documented in [`functions/README.md`](functions/README.md), not here.**
-
-## Spotkick (mohibb.com/spotkick)
-
-`spotkick/` is a self-contained, client-side penalty analytics dashboard
-built on open football data. The page (`spotkick/src/js/app.js` + `data.js`)
-loads `spotkick/data/penalties.json` (falling back to `penalties.sample.json`
-if absent) and does all filtering and aggregation in the browser — nothing is
-uploaded, no backend.
-
-**Data pipeline — fully GAS-based:**
-- **StatsBomb historical backbone** — `spotkick/scripts/apps-script/StatsBombRebuild.gs`
-  fetches StatsBomb open data directly from `raw.githubusercontent.com` and rebuilds
-  `penalties.json` in the repo via the GitHub Contents API. Uses a continuation
-  pattern (PropertiesService + 1-minute trigger) to work around GAS's 6-minute
-  execution limit. Run `startStatsBombRebuild()` manually when a historical rebuild
-  is needed (e.g. new StatsBomb data releases).
-- **Weekly Google Apps Script job** — `spotkick/scripts/apps-script/AggregatePenalties.gs`
-  runs on a weekly time-driven trigger, fetches recent penalties from Understat
-  (current season, big-5 leagues), merges/dedupes against the existing file, and
-  pushes any new records directly to `main`.
-
-**GAS project setup** (one-time):
-1. [script.google.com](https://script.google.com) → New project
-2. Create two script files: `AggregatePenalties.gs` and `StatsBombRebuild.gs`
-   (paste content from `spotkick/scripts/apps-script/`)
-3. ⚙ Project Settings → Script properties → Add:
-   - `GITHUB_TOKEN` — PAT with `repo` scope (Contents read/write)
-   - `GITHUB_REPO` — `SpaceSphereWheatley/Mohibb.com`
-   - `GITHUB_BRANCH` — `main`
-4. Triggers → Add Trigger → `run` → Time-driven → Weekly (for ongoing updates)
-5. For the initial historical seed: select `startStatsBombRebuild` → Run once.
-   Takes ~30–60 min; auto-reschedules itself. Check with `rebuildStatus()`.
-
-**Adding a new data source** to the weekly job:
-1. Write `fetchFromYourSource_()` returning an array of raw records
-2. Write `normalizeYourSource_(raw)` mapping one raw record to the penalty schema;
-   set unknown fields to `null`; end with `p.confidence = deriveConfidence_(p)`
-3. Add `{ name: 'your-source', fetch: fetchFromYourSource_, normalize: normalizeYourSource_ }`
-   to the `SOURCES` array in `AggregatePenalties.gs` — nothing else changes
-
-**`confidence` field** — each penalty has `confidence: "full" | "partial" | "minimal"`:
-- `"full"`: placement zone + real scoreline known (StatsBomb)
-- `"partial"`: outcome known but no placement/keeper (Understat and similar)
-- `"minimal"`: all fields fell back to defaults
-Derived automatically by `deriveConfidence_()` in the GAS script. The UI has an
-"Include estimated penalties" toggle that excludes `partial`/`minimal` rows.
-
-**`pressureIndex`** computed per penalty by `spotkick/src/js/pressureIndex.js`
-(ported to GAS as inline functions in `AggregatePenalties.gs`).
-
-It shares this repo's design tokens (warm palette, sharp 1.5px borders, Plus
-Jakarta Sans + Newsreader) via its own `spotkick/src/css/style.css`, but keeps
-its own mobile-card (max 430px) dashboard layout. Served at
-`mohibb.com/spotkick/` as part of this same Pages deployment — no separate
-project needed.
 
 ## Design tokens
 
@@ -361,7 +212,7 @@ Deployed via Cloudflare Pages:
 - Custom domains `mohibb.com` and `www.mohibb.com` point at this Pages
   project.
 - Each other project listed in `projects.json` lives in its own repo / Pages
-  project on its own subdomain (e.g. `spotkick.mohibb.com`, `f1.mohibb.com`).
+  project on its own subdomain (e.g. `shopping.mohibb.com`).
 - Cloudflare Pages auto-detects the `functions/` directory on push and
   deploys the Race Report API alongside the static site — no `wrangler.toml`
   or separate Workers project needed.

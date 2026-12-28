@@ -11,8 +11,8 @@ mohibb-home/
   pdf/            PDF Merger tool, served at mohibb.com/pdf/
   pitwall/        Pit Wall · Analyse: completed-session analysis, at mohibb.com/pitwall/
   pitwall/live/   Live F1 dashboard, served at mohibb.com/pitwall/live/
-  spotkick/       Spotkick penalty analytics, served at mohibb.com/spotkick/
   functions/      Race Report API (Cloudflare Pages Function), at mohibb.com/api/race-report
+  _redirects      sends old URLs of removed projects to the landing page
   README.md
 ```
 
@@ -25,11 +25,11 @@ Each item in `projects.json`:
 
 ```json
 {
-  "name": "Spotkick",
-  "category": "Football",
+  "name": "Panhandle",
+  "category": "Home",
   "description": "Short one-line description.",
-  "url": "https://spotkick.mohibb.com",
-  "status": "soon"
+  "url": "https://shopping.mohibb.com",
+  "status": "live"
 }
 ```
 
@@ -93,20 +93,9 @@ HTML document — on-demand only, no scheduling, no email-sending. See
 [`functions/README.md`](functions/README.md) for the full API reference
 (endpoints, status codes, examples, architecture).
 
-### Spotkick (mohibb.com/spotkick)
-
-Lives in `spotkick/` and is served at `mohibb.com/spotkick/` as part of this
-same Pages deployment — no separate project or domain needed.
-
-A self-contained, client-side penalty analytics dashboard built on StatsBomb
-open data. A local build script downloads StatsBomb's open data and writes a
-flat `spotkick/data/penalties.json` with a computed "Pressure Index" per
-penalty. The page loads that file and does all filtering and aggregation in
-the browser — nothing is uploaded, no backend.
-
 ## Notes
 
 - Other projects in projects.json each live in their own repo / Pages project
   on their own subdomain.
-- Subdomains assumed in projects.json: spotkick, f1, panello, pulsar
-  (all under mohibb.com). Adjust the urls if you use different ones.
+- Subdomain assumed in projects.json: shopping (under mohibb.com). Adjust the url
+  if you use a different one.

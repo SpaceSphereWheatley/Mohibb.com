@@ -9,46 +9,6 @@
           "description": "Dig into any completed F1 session — theoretical best laps, race history, tyre strategy and more — or switch to the live control-room feed while a session is green.",
           "url": "/pitwall/",
           "status": "live"
-        },
-        {
-          "name": "Race Simulator",
-          "category": "Simulation · top-down",
-          "description": "A 2D top-down F1 race simulator — procedurally generated circuits, tyre and fuel models, dynamic pit strategy and overtaking, with a live timing tower.",
-          "url": "/pitwall/sim/",
-          "status": "live"
-        },
-        {
-          "name": "Perfect Stop",
-          "category": "Puzzle · pit stop",
-          "description": "A relaxing F1 pit-stop puzzle — plan the crew's jobs, respect the dependencies, and nail the perfect stop.",
-          "url": "/pitstop/",
-          "status": "live"
-        },
-        {
-          "name": "F1 Dashboard",
-          "category": "Analysis · full",
-          "description": "The full F1 analysis suite — deep qualifying analysis and race telemetry built on FastF1.",
-          "url": "https://f1.mohibb.com",
-          "status": "soon"
-        }
-      ]
-    },
-    {
-      "label": "Football",
-      "items": [
-        {
-          "name": "Spotkick",
-          "category": "Football",
-          "description": "Penalty intelligence built on open football data. Placement, conversion, and a pressure index.",
-          "url": "/spotkick/",
-          "status": "live"
-        },
-        {
-          "name": "Betting Dashboard",
-          "category": "Football · Analytics",
-          "description": "Live performance dashboard for football bets — bankroll over time, P/L by country, win rate, ROI, and arbitrage tracking. Fetches directly from Google Sheets.",
-          "url": "/betting/",
-          "status": "live"
         }
       ]
     },
@@ -61,20 +21,6 @@
           "description": "A shared shopping list and meal planner for two, with live sync and multi-tenant lists.",
           "url": "https://shopping.mohibb.com",
           "status": "live"
-        },
-        {
-          "name": "Panello",
-          "category": "Home",
-          "description": "Family dashboard pulling calendar, photos, and weather into one shared screen.",
-          "url": "https://panello.mohibb.com",
-          "status": "soon"
-        },
-        {
-          "name": "Pulsar",
-          "category": "Markets",
-          "description": "Crypto dashboard tracking prices, holdings, and market signals.",
-          "url": "https://pulsar.mohibb.com",
-          "status": "soon"
         }
       ]
     },
@@ -86,53 +32,6 @@
           "category": "Utility",
           "description": "Merge, split, and convert PDF files to Markdown — entirely in the browser. Nothing is uploaded.",
           "url": "/pdf/",
-          "status": "live"
-        },
-        {
-          "name": "Room Planner",
-          "category": "Utility · floorplan",
-          "description": "A top-down floorplan tool — set room dimensions, drag and rotate furniture, add windows. Everything saves automatically in your browser.",
-          "url": "/roomplanner/",
-          "status": "live"
-        },
-        {
-          "name": "Renovation Planner",
-          "category": "Utility · home",
-          "description": "Organise a renovation room by room — colour palettes, things to buy, budgets, jobs and notes. Everything saves automatically in your browser.",
-          "url": "/renovation/",
-          "status": "live"
-        }
-      ]
-    },
-    {
-      "label": "Visualisations",
-      "items": [
-        {
-          "name": "Black Hole",
-          "category": "WebGL · relativistic raytracer",
-          "description": "Orbit a Schwarzschild black hole in real time — gravitational lensing, a warped accretion disk, Doppler beaming and redshift, with an in-page primer on the physics.",
-          "url": "/blackhole/",
-          "status": "live"
-        },
-        {
-          "name": "Double Pendulum",
-          "category": "Canvas · chaos simulator",
-          "description": "A swarm of double pendulums released from nearly identical angles, each tracing a colored fading trail — watch deterministic chaos and the butterfly effect unfold in real time, with an in-page primer on the physics.",
-          "url": "/pendulum/",
-          "status": "live"
-        },
-        {
-          "name": "Ocean Waves",
-          "category": "Canvas · particle velocities & wave theory",
-          "description": "A single propagating wave with particle-velocity arrows that fade out with depth, driven by any of six wave theories — Linear, Stokes 2nd- and 5th-order, cnoidal, solitary, and trochoidal (Gerstner) — plus a six-theory comparison overlay and Morison/MacCamy-Fuchs wave-force calculations on a monopile, with an in-page primer on the physics.",
-          "url": "/waves/",
-          "status": "live"
-        },
-        {
-          "name": "Murmuration",
-          "category": "Canvas · boid flocking",
-          "description": "Hundreds of boids, each following three simple rules — separation, alignment, cohesion — flock like starlings across a dark sky. Click and hold to pull the swarm toward your cursor, with an in-page primer on the algorithm.",
-          "url": "/murmuration/",
           "status": "live"
         }
       ]
