@@ -24,7 +24,8 @@ projects.json           the project list (edit this to update the page)
 pdf/                     PDF Merger tool, served at mohibb.com/pdf/
 pitwall/                 Pit Wall · Analyse: completed-session analysis, served at mohibb.com/pitwall/
 pitwall/live/            Pit Wall companion: live F1 dashboard, at mohibb.com/pitwall/live/
-functions/               Cloudflare Pages Functions — currently just the Race Report API (see below)
+wardrobe/                Wardrobe: private clothes catalogue, served at mohibb.com/wardrobe/
+functions/               Cloudflare Pages Functions — the Race Report and Wardrobe APIs (see below)
 favicon.svg, robots.txt, sitemap.xml   shared static assets
 _redirects               sends old URLs of removed projects to the landing page
 .github/workflows/validate.yml         CI checks (see Validation below)
@@ -134,9 +135,8 @@ projection, estimated pit loss), toggled by `#viewTabs`.
 
 ### Race Report API (mohibb.com/api/race-report)
 
-`functions/api/race-report.js` is a **Cloudflare Pages Function** — the
-site's only server-side code — that returns a full-analysis F1 race report
-as a standalone HTML document: `GET /api/race-report` (defaults to the most
+`functions/api/race-report.js` is a **Cloudflare Pages Function** that returns
+a full-analysis F1 race report as a standalone HTML document: `GET /api/race-report` (defaults to the most
 recently completed Race; pass `?session_key=<key>` for a specific past
 session, or the explicit `?session_key=latest`). On-demand only — no
 scheduled job, no email-sending code anywhere in this repo. Deployed
@@ -146,6 +146,33 @@ automatically as part of this same Pages project (Cloudflare auto-detects
 **Full API reference — endpoint contract, status codes, report contents,
 caching/resilience behaviour, architecture, and how to run it locally — is
 documented in [`functions/README.md`](functions/README.md), not here.**
+
+## Wardrobe (mohibb.com/wardrobe)
+
+A private clothes catalogue, inspired by Wardrowbe (github.com/Anyesh/wardrowbe,
+MIT) and rebuilt for Pages. It is being built in stages; **stage 1** (upload, AI
+tagging, search, edit, archive, export) is what exists. Planned: 2 outfits and
+weather, 3 wear/wash tracking and insights, 4 household sharing, 5 scheduled
+suggestions (needs a separate Worker, since Pages has no cron), 6 extras.
+
+- `wardrobe/` is the page: plain ES modules, no build step, installable, with a
+  service worker (`sw.js`) for offline browsing. It holds nothing private, so it
+  is public, `noindex`, and left out of `sitemap.xml`.
+- `functions/api/wardrobe/[[path]].js` is the API, with its code in
+  `functions/_lib/wardrobe/`. Cloudflare Access guards `/api/wardrobe` **only**:
+  guarding the page too would let the offline copy hide the sign-in screen. The
+  API also verifies the Access token itself, because `*.pages.dev` addresses
+  bypass Access. Never weaken that check.
+- Data is in D1 (`WARDROBE_DB`) and photos in R2 (`WARDROBE_PHOTOS`). Every query
+  must be limited to the signed-in user's rows.
+- `wardrobe/vocabulary.js` is the one list of allowed types, colours and so on,
+  shared by page and API.
+- When a page file changes, bump both `?v=` values in `wardrobe/index.html`. When
+  files are added or renamed, update `SHELL_FILES` in `sw.js`.
+- `functions/_lib/wardrobe/anthropic.min.js` is the bundled official SDK.
+
+Setup, API routes, local running and how to rebuild the SDK bundle are in
+[`functions/README.md`](functions/README.md).
 
 ## Design tokens
 
@@ -192,7 +219,8 @@ package.json/lockfile needed — the site itself stays dependency-free):
   `stylelint-config-recommended`) against inline `<style>` blocks in
   `*.html` and all `*.css` files.
 - **accessibility**: `pa11y-ci` (WCAG2A, config in `.pa11yci.json`) against
-  the served site — currently `/`, `/pitwall/`, `/pitwall/live/`, `/pdf/`.
+  the served site — currently `/`, `/pitwall/`, `/pitwall/live/`, `/pdf/`,
+  `/wardrobe/`.
 
 When adding a new top-level page, add its URL to `.pa11yci.json` so it's
 covered by the accessibility check.

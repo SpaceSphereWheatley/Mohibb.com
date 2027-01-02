@@ -1,9 +1,11 @@
+This folder holds the site's only server-side code: the Race Report API and the
+[Wardrobe API](#wardrobe-api-mohibbcomapiwardrobe). Everything else is static,
+client-side, no-build-step (see the root [README](../README.md)).
+
 # Race Report API
 
 A single Cloudflare Pages Function that returns a full-analysis F1 race
-report as a standalone HTML document. It's the only server-side code in this
-repo — everything else is static, client-side, no-build-step (see the root
-[README](../README.md)).
+report as a standalone HTML document.
 
 - **On-demand only.** There's no scheduled job anywhere in this repo. Call
   the endpoint whenever you want a report.
@@ -271,3 +273,60 @@ race-history chart specifically, also confirm the emitted `<img>`'s
 `data:image/png;base64,...` payload actually decodes to a valid image (e.g.
 extract it, base64-decode it, and open the resulting `.png` file) rather than
 just checking that the HTML string contains the tag.
+
+# Wardrobe API (mohibb.com/api/wardrobe)
+
+The API behind `mohibb.com/wardrobe/`. All routes need a signed-in user, and
+errors are `{ "error": { "code", "message" } }`.
+
+| Route | What it does |
+|---|---|
+| `GET login` | Cloudflare Access shows its sign-in here, then the user returns to `/wardrobe/` |
+| `GET me`, `PATCH me` | Email and tagging model (`tag_model`) |
+| `GET items`, `POST items` | List all; create from a form with `full`, `thumb` (JPEGs) and `upload_key` |
+| `PATCH items/:id`, `DELETE items/:id` | Edit fields, `favorite`, `archived`; delete with photos |
+| `POST items/:id/tag` | Claude fills in the details from up to 3 photos |
+| `POST items/:id/photos` | Add a photo (at most 6 per item) |
+| `POST items/:id/photos/:photoId/main`, `DELETE items/:id/photos/:photoId` | Choose the main photo; delete one |
+| `GET photos/:photoId/full`, `GET photos/:photoId/thumb` | The JPEG |
+
+## Setup
+
+In the Pages project, under **Settings**, for Production (and Preview if wanted):
+
+| Name | Kind | Value |
+|---|---|---|
+| `WARDROBE_DB` | D1 binding | database `wardrobe` |
+| `WARDROBE_PHOTOS` | R2 binding | bucket `wardrobe-photos` |
+| `ANTHROPIC_API_KEY` | Secret | a Claude API key |
+| `ACCESS_TEAM_DOMAIN` | Variable | `https://<team>.cloudflareaccess.com` |
+| `ACCESS_AUD` | Variable | the Access application's AUD tag |
+
+The Access application covers `mohibb.com`, path `api/wardrobe`, with a policy
+that allows named email addresses. Redeploy after changing bindings. Until all
+of this exists the API answers 503 or 401, never with data.
+
+Schema changes are numbered files in `_lib/wardrobe/migrations/`, applied by hand
+to the D1 database, once each and in order.
+
+## Running locally
+
+```
+npx wrangler pages dev . --d1 WARDROBE_DB=wardrobe --r2 WARDROBE_PHOTOS \
+  -b WARDROBE_DEV_USER=me@example.com -b ANTHROPIC_API_KEY=<key>
+```
+
+`WARDROBE_DEV_USER` skips sign-in and only works on localhost. The local database
+starts empty, so apply the migrations to it first.
+
+## Rebuilding the Anthropic SDK bundle
+
+In an empty folder outside this repo (currently version 1.25.0):
+
+```
+npm i @anthropic-ai/sdk@<version> esbuild
+echo 'export { default } from "@anthropic-ai/sdk";' > entry.js
+npx esbuild entry.js --bundle --minify --format=esm --platform=neutral \
+  --main-fields=module,main --conditions=workerd,worker,browser \
+  --legal-comments=inline --outfile=anthropic.min.js
+```

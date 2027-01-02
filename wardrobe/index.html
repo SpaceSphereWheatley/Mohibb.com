@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="author" content="Mohibb Malik">
+<meta name="description" content="A private wardrobe catalogue: photograph your clothes, have them tagged, and find them again.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://mohibb.com/wardrobe/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/wardrobe/icon-180.png">
+<link rel="manifest" href="/wardrobe/manifest.webmanifest">
+<title>Wardrobe | Mohibb Malik</title>
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mohibb Malik">
+<meta property="og:title" content="Wardrobe">
+<meta property="og:description" content="A private wardrobe catalogue: photograph your clothes, have them tagged, and find them again.">
+<meta property="og:url" content="https://mohibb.com/wardrobe/">
+<meta property="og:locale" content="en_US">
+
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Wardrobe">
+<meta name="twitter:description" content="A private wardrobe catalogue: photograph your clothes, have them tagged, and find them again.">
+
+<meta name="theme-color" content="#EDE8DD">
+<meta name="apple-mobile-web-app-title" content="Wardrobe">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Wardrobe",
+  "url": "https://mohibb.com/wardrobe/",
+  "description": "A private wardrobe catalogue with automatic tagging.",
+  "applicationCategory": "LifestyleApplication",
+  "operatingSystem": "Any",
+  "author": {
+    "@type": "Person",
+    "name": "Mohibb Malik",
+    "url": "https://mohibb.com/"
+  }
+}
+</script>
+<link rel="stylesheet" href="/wardrobe/style.css?v=20270102">
+<script type="module" src="/wardrobe/app.js?v=20270102"></script>
+</head>
+<body>
+<!-- Laget av Mohibb Malik, 2027 -->
+
+<div class="toprule">
+  <a class="name" href="/">MOHIBB MALIK</a>
+  <button type="button" class="link" id="settingsBtn" hidden>Settings</button>
+</div>
+
+<main class="wrap">
+  <div class="head">
+    <h1>Wardrobe</h1>
+    <button type="button" class="btn primary" id="addBtn" hidden>Add clothes</button>
+  </div>
+  <input type="file" id="fileInput" accept="image/*" multiple hidden aria-label="Choose photos of clothes">
+
+  <p class="banner" id="offlineBanner" hidden>You are offline. This is the copy saved on this device, so changes are switched off.</p>
+  <section class="tray" id="tray" aria-live="polite" aria-label="Upload progress" hidden></section>
+
+  <section class="panel" id="panel" aria-live="polite">
+    <p class="panel-text" id="panelText">Opening your wardrobe…</p>
+    <div class="panel-actions" id="panelActions"></div>
+  </section>
+
+  <section id="browser" aria-label="Your clothes" hidden>
+    <div class="filters">
+      <label class="search"><span>Search</span><input type="search" id="q" autocomplete="off" placeholder="Name, colour, fabric, brand"></label>
+      <label><span>Type</span><select id="fType"></select></label>
+      <label><span>Colour</span><select id="fColor"></select></label>
+      <label><span>Season</span><select id="fSeason"></select></label>
+      <label><span>Show</span><select id="fShow">
+        <option value="active">All clothes</option>
+        <option value="favorite">Favourites</option>
+        <option value="untagged">Needs tags</option>
+        <option value="archived">Archived</option>
+      </select></label>
+    </div>
+    <div class="countline">
+      <p id="count" role="status"></p>
+      <button type="button" class="link" id="tagAllBtn" hidden>Tag untagged</button>
+    </div>
+    <ul class="grid" id="grid"></ul>
+  </section>
+</main>
+
+<dialog id="groupDialog" aria-labelledby="groupTitle">
+  <h2 id="groupTitle">What do these photos show?</h2>
+  <div class="stack">
+    <button type="button" class="btn primary" id="groupMany">A different item in each photo</button>
+    <button type="button" class="btn" id="groupOne">One item from several sides</button>
+    <button type="button" class="link" data-close>Cancel</button>
+  </div>
+</dialog>
+
+<dialog id="itemDialog" class="wide" aria-labelledby="itemTitle">
+  <div class="dialog-head">
+    <h2 id="itemTitle">Item</h2>
+    <button type="button" class="link" data-close>Close</button>
+  </div>
+  <div class="item-body">
+    <div class="photos">
+      <img id="mainPhoto" class="main-photo" src="data:," alt="">
+      <ul class="strip" id="strip"></ul>
+      <div class="photo-actions">
+        <button type="button" class="link" id="photoAdd">Add photo</button>
+        <button type="button" class="link" id="photoMain">Use as main photo</button>
+        <button type="button" class="link danger" id="photoDelete">Delete photo</button>
+      </div>
+      <input type="file" id="photoInput" accept="image/*" hidden aria-label="Choose another photo of this item">
+    </div>
+    <form id="itemForm"></form>
+  </div>
+  <p class="message" id="itemMessage" role="status"></p>
+  <div class="dialog-foot">
+    <button type="submit" form="itemForm" class="btn primary" id="saveBtn">Save</button>
+    <button type="button" class="btn" id="tagBtn">Tag with Claude</button>
+    <button type="button" class="btn" id="archiveBtn">Archive</button>
+    <button type="button" class="link danger" id="deleteBtn">Delete</button>
+  </div>
+</dialog>
+
+<dialog id="settingsDialog" aria-labelledby="settingsTitle">
+  <div class="dialog-head">
+    <h2 id="settingsTitle">Settings</h2>
+    <button type="button" class="link" data-close>Close</button>
+  </div>
+  <p class="signed">Signed in as <strong id="email"></strong></p>
+  <label class="field"><span>Claude model for tagging</span><select id="modelSelect">
+    <option value="claude-haiku-5-5">Haiku 5.5: cheapest</option>
+    <option value="claude-sonnet-5-6">Sonnet 5.6: recommended</option>
+    <option value="claude-opus-5-6">Opus 5.6: strongest, costs most</option>
+  </select></label>
+  <div class="stack">
+    <button type="button" class="btn" id="exportBtn">Download everything as a ZIP</button>
+    <button type="button" class="btn" id="signOutBtn">Sign out</button>
+  </div>
+  <p class="message" id="settingsMessage" role="status"></p>
+</dialog>
+</body>
+</html>
