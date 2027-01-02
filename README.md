@@ -11,7 +11,8 @@ mohibb-home/
   pdf/            PDF Merger tool, served at mohibb.com/pdf/
   pitwall/        Pit Wall · Analyse: completed-session analysis, at mohibb.com/pitwall/
   pitwall/live/   Live F1 dashboard, served at mohibb.com/pitwall/live/
-  functions/      Race Report API (Cloudflare Pages Function), at mohibb.com/api/race-report
+  wardrobe/       Private clothes catalogue, served at mohibb.com/wardrobe/
+  functions/      Race Report and Wardrobe APIs (Cloudflare Pages Functions), under mohibb.com/api/
   _redirects      sends old URLs of removed projects to the landing page
   README.md
 ```

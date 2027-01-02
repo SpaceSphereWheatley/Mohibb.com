@@ -1,0 +1,16 @@
+{
+  "id": "/wardrobe/",
+  "name": "Wardrobe",
+  "short_name": "Wardrobe",
+  "description": "A private wardrobe catalogue with automatic tagging.",
+  "lang": "en",
+  "start_url": "/wardrobe/",
+  "scope": "/wardrobe/",
+  "display": "standalone",
+  "background_color": "#EDE8DD",
+  "theme_color": "#EDE8DD",
+  "icons": [
+    { "src": "/wardrobe/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/wardrobe/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

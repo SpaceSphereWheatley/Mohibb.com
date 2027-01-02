@@ -21,6 +21,13 @@
           "description": "A shared shopping list and meal planner for two, with live sync and multi-tenant lists.",
           "url": "https://shopping.mohibb.com",
           "status": "live"
+        },
+        {
+          "name": "Wardrobe",
+          "category": "Home",
+          "description": "A private catalogue of your clothes. Photograph them, let Claude fill in the details, and find them again.",
+          "url": "/wardrobe/",
+          "status": "wip"
         }
       ]
     },
